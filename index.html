@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Relíquias do Amanhecer — Saga completa: A Cidade Submersa — Luduranoficiall</title>
+<meta name="description" content="Saga de aventura e exploração da Luduranoficiall, completa nos cinco capítulos: ajude Marina Duarte a atravessar a Selva de Verdemar, o Templo das Engrenagens, a Tumba do Fogo Eterno, o Pico das Nuvens e a Cidade Submersa, mergulhando com fôlego e bolhas de ar, correntes submarinas, comportas que enchem câmaras, criaturas aquáticas e luz na profundidade, guardando as cinco Relíquias do Amanhecer. Plataforma 2D em C++ puro rodando no navegador.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 L27 22 L16 29 L5 22 Z' fill='%234fc3e8'/%3E%3Cpath d='M16 3 L21 22 L16 29 L11 22 Z' fill='%23aaebff'/%3E%3C/svg%3E">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: #0a1410; overflow: hidden; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    color: #e8f2e9;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; min-height: 100dvh;
+    background: radial-gradient(1200px 700px at 50% 28%, #14301f 0%, #0a1410 62%);
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #palco { position: relative; width: min(100vw, 177.78vh); }
+  canvas {
+    display: block; width: 100%; height: auto; aspect-ratio: 16 / 9;
+    background: #0d1a26; border-radius: 6px;
+    box-shadow: 0 18px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(140,220,160,.16);
+    touch-action: none;
+  }
+  #carregando {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; color: #b9d4bd; letter-spacing: .04em;
+  }
+  #wa {
+    position: fixed; right: 16px; bottom: 16px; z-index: 20;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: #25d366; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45);
+    text-decoration: none;
+  }
+  #wa svg { width: 30px; height: 30px; fill: #ffffff; }
+  #wa:focus-visible { outline: 3px solid #ffd66e; outline-offset: 2px; }
+  #assinatura {
+    margin-top: 10px; font-size: 12px; color: #8fae96; letter-spacing: .05em; text-align: center;
+  }
+  #assinatura a { color: #c4dec9; text-decoration: none; }
+</style>
+</head>
+<body>
+  <div id="palco">
+    <canvas id="tela" width="640" height="360"></canvas>
+    <div id="carregando">Carregando a expedição...</div>
+    </div>
+  <div id="assinatura">RELÍQUIAS DO AMANHECER, uma saga <a href="https://www.luduranoficiall.com" target="_blank" rel="noopener">Luduranoficiall</a> &middot; no celular, jogue com o aparelho deitado</div>
+
+  <a id="wa" href="https://wa.me/5512996262600" target="_blank" rel="noopener" aria-label="Falar com a Luduranoficiall no WhatsApp">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.4.7 4.6 2 6.5L4 29l7.7-2c1.3.7 2.8 1 4.3 1 6.6 0 12-5.4 12-12S22.6 3 16 3zm0 21.8c-1.4 0-2.7-.4-3.9-1.1l-.3-.2-2.9 1.1 1.1-2.8-.2-.3c-.8-1.2-1.2-2.6-1.2-4.1C8.6 10.5 11.9 7.2 16 7.2S23.4 10.5 23.4 15 20.1 24.8 16 24.8zm4.6-6.6c-.3-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.3-.6.8-.8 1-.1.2-.3.2-.5.1-.7-.3-1.1-.6-2.1-1.3-.8-.7-1.3-1.5-1.5-1.8-.1-.3 0-.4.1-.5l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.9.9-1.1 2.2-.2 3.9.9 1.8 2.1 3.5 3.7 4.8 1.4 1.1 2 1.4 2.8 1.6.5.1 1 .1 1.4-.1.5-.2 1.5-.7 1.6-1.3.1-.6.1-1.1 0-1.2 0-.1-.2-.2-.5-.3z"/></svg>
+  </a>
+
+<script>
+"use strict";
+// Cola da pagina: o jogo inteiro (logica, fisica, niveis, mapa da saga
+// e desenho) roda no nucleo em C++ compilado para WebAssembly. Aqui
+// ficam so a entrada (teclado e toque), a copia do quadro para a tela
+// e o progresso guardado no aparelho. Avisos de comando: nucleo C++.
+const canvas = document.getElementById("tela");
+const ctx = canvas.getContext("2d");
+const carregandoEl = document.getElementById("carregando");
+
+let salvo = { pontos: 0, desbloqueado: 0, capFeito: 0, desblCap2: 0, cap2Feito: 0, desblCap3: 0, cap3Feito: 0, desblCap4: 0, cap4Feito: 0, desblCap5: 0, cap5Feito: 0 };
+try {
+  const s = JSON.parse(localStorage.getItem("reliquiasAmanhecerRecorde") || "null");
+  if (s && typeof s.pontos === "number") {
+    // salvamento antigo (capitulos 1 a 4 ou menos, sem os campos novos) entra
+    // com os campos seguintes zerados: nada do progresso se perde
+    salvo = {
+      pontos: s.pontos,
+      desbloqueado: typeof s.desbloqueado === "number" ? s.desbloqueado : 0,
+      capFeito: typeof s.capFeito === "number" ? s.capFeito : 0,
+      desblCap2: typeof s.desblCap2 === "number" ? s.desblCap2 : 0,
+      cap2Feito: typeof s.cap2Feito === "number" ? s.cap2Feito : 0,
+      desblCap3: typeof s.desblCap3 === "number" ? s.desblCap3 : 0,
+      cap3Feito: typeof s.cap3Feito === "number" ? s.cap3Feito : 0,
+      desblCap4: typeof s.desblCap4 === "number" ? s.desblCap4 : 0,
+      cap4Feito: typeof s.cap4Feito === "number" ? s.cap4Feito : 0,
+      desblCap5: typeof s.desblCap5 === "number" ? s.desblCap5 : 0,
+      cap5Feito: typeof s.cap5Feito === "number" ? s.cap5Feito : 0
+    };
+  }
+} catch (e) { /* sem armazenamento, segue o jogo */ }
+
+let mod = null, ex = null, img = null, fbView = null, W = 640, H = 360;
+let keys = 0, quadros = 0;
+let acaoTravada = false;
+// Toques de tecla muito rapidos podem cair entre dois quadros e se
+// perder; cada tecla apertada fica travada ate um quadro le-la.
+let travadas = 0;
+
+function salvarProgresso() {
+  if (!ex) return;
+  const p = ex.get_state(8), d = ex.get_state(9), c = ex.get_state(10);
+  const d2 = ex.get_state(22), c2 = ex.get_state(23);
+  const d3 = ex.get_state(30), c3 = ex.get_state(31);
+  const d4 = ex.get_state(34), c4 = ex.get_state(35);
+  const d5 = ex.get_state(43), c5 = ex.get_state(44);
+  if (p > salvo.pontos || d > salvo.desbloqueado || c > salvo.capFeito || d2 > salvo.desblCap2 || c2 > salvo.cap2Feito || d3 > salvo.desblCap3 || c3 > salvo.cap3Feito || d4 > salvo.desblCap4 || c4 > salvo.cap4Feito || d5 > salvo.desblCap5 || c5 > salvo.cap5Feito) {
+    salvo = {
+      pontos: Math.max(p, salvo.pontos), desbloqueado: Math.max(d, salvo.desbloqueado), capFeito: Math.max(c, salvo.capFeito),
+      desblCap2: Math.max(d2, salvo.desblCap2), cap2Feito: Math.max(c2, salvo.cap2Feito),
+      desblCap3: Math.max(d3, salvo.desblCap3), cap3Feito: Math.max(c3, salvo.cap3Feito),
+      desblCap4: Math.max(d4, salvo.desblCap4), cap4Feito: Math.max(c4, salvo.cap4Feito),
+      desblCap5: Math.max(d5, salvo.desblCap5), cap5Feito: Math.max(c5, salvo.cap5Feito)
+    };
+    try { localStorage.setItem("reliquiasAmanhecerRecorde", JSON.stringify(salvo)); } catch (e) {}
+  }
+}
+
+async function iniciar() {
+  const resp = await fetch("game.wasm");
+  if (!resp.ok) throw new Error("wasm nao encontrado");
+  const bytes = await resp.arrayBuffer();
+  const r = await WebAssembly.instantiate(bytes, {});
+  mod = r.instance; ex = mod.exports;
+  W = ex.fb_w(); H = ex.fb_h();
+  ex.game_init((Math.random() * 0xffffffff) >>> 0, salvo.pontos, salvo.desbloqueado, salvo.capFeito, salvo.desblCap2, salvo.cap2Feito, salvo.desblCap3, salvo.cap3Feito, salvo.desblCap4, salvo.cap4Feito, salvo.desblCap5, salvo.cap5Feito);
+  img = ctx.createImageData(W, H);
+  carregandoEl.style.display = "none";
+  let anterior = performance.now();
+  function quadro(agora) {
+    const dt = Math.min((agora - anterior) / 1000, 0.05);
+    anterior = agora;
+    ex.game_frame(dt, keys | travadas | (acaoTravada ? 16 : 0));
+    acaoTravada = false;
+    travadas = 0;
+    const base = ex.fb_ptr();
+    if (!fbView || fbView.buffer !== ex.memory.buffer) {
+      fbView = new Uint8ClampedArray(ex.memory.buffer, base, W * H * 4);
+    }
+    img.data.set(fbView);
+    ctx.putImageData(img, 0, 0);
+    if ((++quadros & 63) === 0) salvarProgresso();
+    requestAnimationFrame(quadro);
+  }
+  requestAnimationFrame(quadro);
+}
+iniciar().catch(function (e) {
+  carregandoEl.textContent = "Não foi possível carregar o jogo neste navegador.";
+});
+
+// Teclado: setas/WASD movem; ESPACO pula; X/K atira; E interage; M mapa.
+const BIT = { ArrowLeft: 1, KeyA: 1, ArrowRight: 2, KeyD: 2, ArrowUp: 4, KeyW: 4, ArrowDown: 8, KeyS: 8, KeyJ: 16, KeyX: 32, KeyK: 32, KeyE: 64, KeyM: 128, Escape: 128 };
+addEventListener("keydown", function (e) {
+  if (BIT[e.code]) { keys |= BIT[e.code]; travadas |= BIT[e.code]; e.preventDefault(); }
+  if (e.code === "Enter" || e.code === "Space") { keys |= 16; acaoTravada = true; e.preventDefault(); }
+});
+addEventListener("keyup", function (e) {
+  if (BIT[e.code]) { keys &= ~BIT[e.code]; e.preventDefault(); }
+  if (e.code === "Enter" || e.code === "Space") { keys &= ~16; e.preventDefault(); }
+});
+addEventListener("blur", function () { keys = 0; });
+
+// Toque e mouse: a posicao vai para o nucleo, que desenha os botoes
+// na tela e le os toques neles (e nos capitulos do mapa).
+function posicaoCanvas(e) {
+  const r = canvas.getBoundingClientRect();
+  const t = e.touches ? e.touches[0] : e;
+  return {
+    x: Math.round((t.clientX - r.left) * W / r.width),
+    y: Math.round((t.clientY - r.top) * H / r.height)
+  };
+}
+function toqueInicio(e) {
+  if (e.type === "touchstart" && ex) ex.set_touch(1);
+  const p = posicaoCanvas(e);
+  if (ex) ex.set_pointer(1, p.x, p.y);
+  e.preventDefault();
+}
+function toqueMove(e) {
+  const p = posicaoCanvas(e);
+  if (ex) ex.set_pointer(1, p.x, p.y);
+  e.preventDefault();
+}
+function toqueFim(e) {
+  if (ex) ex.set_pointer(0, 0, 0);
+  e.preventDefault();
+}
+canvas.addEventListener("touchstart", toqueInicio, { passive: false });
+canvas.addEventListener("touchmove", toqueMove, { passive: false });
+canvas.addEventListener("touchend", toqueFim, { passive: false });
+canvas.addEventListener("touchcancel", toqueFim, { passive: false });
+canvas.addEventListener("mousedown", toqueInicio);
+addEventListener("mousemove", function (e) { if (e.buttons) toqueMove(e); });
+addEventListener("mouseup", toqueFim);
+
+// Gancho para os testes automatizados provarem o jogo jogando.
+window.__SAGA = {
+  estado: function () {
+    if (!ex) return null;
+    return {
+      pontos: ex.get_state(0), coracoes: ex.get_state(1), fragmentos: ex.get_state(2),
+      nivel: ex.get_state(3), tela: ex.get_state(4), prompt: ex.get_state(5),
+      portao: ex.get_state(6), feras: ex.get_state(7), recorde: ex.get_state(8),
+      desbloqueado: ex.get_state(9), capituloFeito: ex.get_state(10) === 1,
+      fase: ex.get_state(11), balancando: ex.get_state(12) === 1,
+      temChave: ex.get_state(13) === 1, selCap: ex.get_state(14), selNivel: ex.get_state(15),
+      fragNivel: ex.get_state(16), fragTotal: ex.get_state(17),
+      x: ex.get_state(18), y: ex.get_state(19), cipo: ex.get_state(20) === 1, chao: ex.get_state(21) === 1,
+      desblCap2: ex.get_state(22), capitulo2Feito: ex.get_state(23) === 1,
+      capitulo: ex.get_state(24), sentido: ex.get_state(25), alavancas: ex.get_state(26),
+      portao2: ex.get_state(27), platTipo: ex.get_state(28),
+      portaoChama: ex.get_state(29), desblCap3: ex.get_state(30),
+      capitulo3Feito: ex.get_state(31) === 1, pedraQuente: ex.get_state(32),
+      chamaParede: ex.get_state(33), desblCap4: ex.get_state(34),
+      capitulo4Feito: ex.get_state(35) === 1, vento: ex.get_state(36),
+      ventoDir: ex.get_state(37), noGelo: ex.get_state(38) === 1,
+      neveCaida: ex.get_state(39), naCorrente: ex.get_state(40) === 1,
+      estalactite: ex.get_state(41), feraAlada: ex.get_state(42),
+      desblCap5: ex.get_state(43), capitulo5Feito: ex.get_state(44) === 1,
+      nadando: ex.get_state(45) === 1, folego: ex.get_state(46),
+      comporta: ex.get_state(47), camaraCheia: ex.get_state(48) === 1,
+      criaturasAquaticas: ex.get_state(49), bolhasPegadas: ex.get_state(50),
+      sagaCompleta: ex.get_state(51) === 1, correnteSub: ex.get_state(52)
+    };
+  },
+  auto: function (on) { if (ex) ex.set_auto(on ? 1 : 0); },
+  tecla: function (bits) { keys = bits; },
+  ir: function (nivel) { if (ex) ex.debug_goto(nivel); },
+  tocar: function (x, y, baixo) { if (ex) { ex.set_touch(1); ex.set_pointer(baixo ? 1 : 0, x, y); } }
+};
+</script>
+</body>
+</html>
