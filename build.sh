@@ -8,7 +8,7 @@ clang --target=wasm32 -std=c++17 -O2 -nostdlib -fno-exceptions -fno-rtti \
   -Wl,--no-entry -Wl,--export-memory \
   -Wl,--export=fb_ptr -Wl,--export=fb_w -Wl,--export=fb_h \
   -Wl,--export=game_init -Wl,--export=game_frame \
-  -Wl,--export=set_pointer -Wl,--export=set_touch -Wl,--export=set_auto \
+  -Wl,--export=set_pointer -Wl,--export=set_touch -Wl,--export=set_auto -Wl,--export=set_dif \
   -Wl,--export=get_state -Wl,--export=debug_goto \
   -Wl,--initial-memory=4194304 \
   -o game.wasm src/game.cpp

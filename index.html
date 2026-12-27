@@ -49,7 +49,7 @@
     <canvas id="tela" width="640" height="360"></canvas>
     <div id="carregando">Carregando a expedição...</div>
     </div>
-  <div id="assinatura">RELÍQUIAS DO AMANHECER, uma saga <a href="https://www.luduranoficiall.com" target="_blank" rel="noopener">Luduranoficiall</a> &middot; no celular, jogue com o aparelho deitado</div>
+  <div id="assinatura">Dificuldade: na tela inicial, A/D ou toque nas metades da linha DIFICULDADE troca entre Fácil, Médio, Difícil e Hard. O Médio é o equilíbrio original.<br>RELÍQUIAS DO AMANHECER, uma saga <a href="https://www.luduranoficiall.com" target="_blank" rel="noopener">Luduranoficiall</a> &middot; no celular, jogue com o aparelho deitado</div>
 
   <a id="wa" href="https://wa.me/5512996262600" target="_blank" rel="noopener" aria-label="Falar com a Luduranoficiall no WhatsApp">
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.4.7 4.6 2 6.5L4 29l7.7-2c1.3.7 2.8 1 4.3 1 6.6 0 12-5.4 12-12S22.6 3 16 3zm0 21.8c-1.4 0-2.7-.4-3.9-1.1l-.3-.2-2.9 1.1 1.1-2.8-.2-.3c-.8-1.2-1.2-2.6-1.2-4.1C8.6 10.5 11.9 7.2 16 7.2S23.4 10.5 23.4 15 20.1 24.8 16 24.8zm4.6-6.6c-.3-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1-.2.3-.6.8-.8 1-.1.2-.3.2-.5.1-.7-.3-1.1-.6-2.1-1.3-.8-.7-1.3-1.5-1.5-1.8-.1-.3 0-.4.1-.5l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.9.9-1.1 2.2-.2 3.9.9 1.8 2.1 3.5 3.7 4.8 1.4 1.1 2 1.4 2.8 1.6.5.1 1 .1 1.4-.1.5-.2 1.5-.7 1.6-1.3.1-.6.1-1.1 0-1.2 0-.1-.2-.2-.5-.3z"/></svg>
@@ -65,13 +65,14 @@ const canvas = document.getElementById("tela");
 const ctx = canvas.getContext("2d");
 const carregandoEl = document.getElementById("carregando");
 
-let salvo = { pontos: 0, desbloqueado: 0, capFeito: 0, desblCap2: 0, cap2Feito: 0, desblCap3: 0, cap3Feito: 0, desblCap4: 0, cap4Feito: 0, desblCap5: 0, cap5Feito: 0 };
+let salvo = { dif: 1, pontos: 0, desbloqueado: 0, capFeito: 0, desblCap2: 0, cap2Feito: 0, desblCap3: 0, cap3Feito: 0, desblCap4: 0, cap4Feito: 0, desblCap5: 0, cap5Feito: 0 };
 try {
   const s = JSON.parse(localStorage.getItem("reliquiasAmanhecerRecorde") || "null");
   if (s && typeof s.pontos === "number") {
     // salvamento antigo (capitulos 1 a 4 ou menos, sem os campos novos) entra
     // com os campos seguintes zerados: nada do progresso se perde
     salvo = {
+      dif: typeof s.dif === "number" ? Math.max(0, Math.min(3, s.dif)) : 1,
       pontos: s.pontos,
       desbloqueado: typeof s.desbloqueado === "number" ? s.desbloqueado : 0,
       capFeito: typeof s.capFeito === "number" ? s.capFeito : 0,
@@ -101,8 +102,9 @@ function salvarProgresso() {
   const d3 = ex.get_state(30), c3 = ex.get_state(31);
   const d4 = ex.get_state(34), c4 = ex.get_state(35);
   const d5 = ex.get_state(43), c5 = ex.get_state(44);
-  if (p > salvo.pontos || d > salvo.desbloqueado || c > salvo.capFeito || d2 > salvo.desblCap2 || c2 > salvo.cap2Feito || d3 > salvo.desblCap3 || c3 > salvo.cap3Feito || d4 > salvo.desblCap4 || c4 > salvo.cap4Feito || d5 > salvo.desblCap5 || c5 > salvo.cap5Feito) {
-    salvo = {
+  const df = ex.get_state(90);
+  if (df !== salvo.dif || p > salvo.pontos || d > salvo.desbloqueado || c > salvo.capFeito || d2 > salvo.desblCap2 || c2 > salvo.cap2Feito || d3 > salvo.desblCap3 || c3 > salvo.cap3Feito || d4 > salvo.desblCap4 || c4 > salvo.cap4Feito || d5 > salvo.desblCap5 || c5 > salvo.cap5Feito) {
+    salvo = { dif: df,
       pontos: Math.max(p, salvo.pontos), desbloqueado: Math.max(d, salvo.desbloqueado), capFeito: Math.max(c, salvo.capFeito),
       desblCap2: Math.max(d2, salvo.desblCap2), cap2Feito: Math.max(c2, salvo.cap2Feito),
       desblCap3: Math.max(d3, salvo.desblCap3), cap3Feito: Math.max(c3, salvo.cap3Feito),
@@ -121,6 +123,7 @@ async function iniciar() {
   mod = r.instance; ex = mod.exports;
   W = ex.fb_w(); H = ex.fb_h();
   ex.game_init((Math.random() * 0xffffffff) >>> 0, salvo.pontos, salvo.desbloqueado, salvo.capFeito, salvo.desblCap2, salvo.cap2Feito, salvo.desblCap3, salvo.cap3Feito, salvo.desblCap4, salvo.cap4Feito, salvo.desblCap5, salvo.cap5Feito);
+  if (ex.set_dif) ex.set_dif(salvo.dif);
   img = ctx.createImageData(W, H);
   carregandoEl.style.display = "none";
   let anterior = performance.now();
@@ -217,10 +220,12 @@ window.__SAGA = {
       nadando: ex.get_state(45) === 1, folego: ex.get_state(46),
       comporta: ex.get_state(47), camaraCheia: ex.get_state(48) === 1,
       criaturasAquaticas: ex.get_state(49), bolhasPegadas: ex.get_state(50),
-      sagaCompleta: ex.get_state(51) === 1, correnteSub: ex.get_state(52)
+      sagaCompleta: ex.get_state(51) === 1, correnteSub: ex.get_state(52),
+      dificuldade: ex.get_state(90), difHp: ex.get_state(91), difVel: ex.get_state(92), difFolego: ex.get_state(93), feraHpMax: ex.get_state(94)
     };
   },
   auto: function (on) { if (ex) ex.set_auto(on ? 1 : 0); },
+  dif: function (n) { if (ex && ex.set_dif) ex.set_dif(n); },
   tecla: function (bits) { keys = bits; },
   ir: function (nivel) { if (ex) ex.debug_goto(nivel); },
   tocar: function (x, y, baixo) { if (ex) { ex.set_touch(1); ex.set_pointer(baixo ? 1 : 0, x, y); } }

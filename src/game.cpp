@@ -1256,7 +1256,7 @@ static const int MAXBUL = 24;   // tiros
 static const int MAXPLAT = 6;   // plataformas moveis
 static const int MAXPAR = 90;   // particulas
 
-struct Beast { float x, y, vx; int hp, dir, kind; float t; bool alive; };
+struct Beast { float x, y, vx; int hp, hpMax, dir, kind; float t; bool alive; };
 struct Bullet { float x, y, vx; bool alive; };
 // kind: 0 = vai-e-vem (seno), 1 = contrapeso (peso da jogadora move)
 // vel: velocidade do vai-e-vem; alcance: curso do contrapeso em px
@@ -1279,6 +1279,22 @@ struct Bolha { float x, y; int tx, ty; bool ativa; float timer; };
 // cristal de luz (capitulo 5): fonte de luz na profundidade
 struct Luz { float x, y; };
 
+static int dificuldade = 1;    // 0 Facil, 1 Medio (padrao, equilibrio original), 2 Dificil, 3 Hard
+static const float DIF_HP[4]   = { 0.7f, 1.0f, 1.3f, 1.6f };   // vida das feras
+static const float DIF_VEL[4]  = { 0.85f, 1.0f, 1.12f, 1.25f }; // velocidade das feras
+static const float DIF_AR[4]   = { 1.3f, 1.0f, 0.85f, 0.7f };   // folego maximo (12 s no Medio)
+static float difHp() { return DIF_HP[dificuldade]; }
+static float difVel() { return DIF_VEL[dificuldade]; }
+static float folegoMax() { return 12.0f * DIF_AR[dificuldade]; }
+static const char *linhaDifTitulo() {
+  switch (dificuldade) { case 0: return "DIFICULDADE: < FACIL >"; case 2: return "DIFICULDADE: < DIFICIL >"; case 3: return "DIFICULDADE: < HARD >"; }
+  return "DIFICULDADE: < MEDIO >";
+}
+static const char *linhaDif() {
+  switch (dificuldade) { case 0: return "DIFICULDADE: FACIL"; case 2: return "DIFICULDADE: DIFICIL"; case 3: return "DIFICULDADE: HARD"; }
+  return "DIFICULDADE: MEDIO";
+}
+static const int DIF_TITULO_Y = 272;
 static int tela;               // 0 titulo, 1 mapa, 2 jogando, 3 nivel completo, 4 fim de jogo, 5 capitulo completo, 6 saga completa
 static float tempoGlobal;
 static int nivelAtual;         // 0..44 (caps de 9 niveis: 36..44 = cap 5)
@@ -1539,7 +1555,7 @@ static void carregaNivel(int idx) {
   nBeasts = 0; nPlats = 0; nLevers = 0; nBrasas = 0; nNeves = 0; nEstals = 0;
   nBolhas = 0; nLuzes = 0; bolhasPegadas = 0;
   ventoDirAtual = 0; noGelo = false; naCorrente = false;
-  nadando = false; folego = 12.0f; correnteSubDir = 0;
+  nadando = false; folego = folegoMax(); correnteSubDir = 0;
   temPorta = temAltar = temChave = false;
   temGate = temGate2 = false; temComporta = false;
   gateOpen = 0; gateOpen2 = 0; chamaOpen = 0; sentidoGlobal = 1;
@@ -1630,7 +1646,8 @@ static void carregaNivel(int idx) {
             // a fera alada e as criaturas aquaticas nascem na altura do marcador
             b.y = (b.kind >= 3) ? wy : (gy + 1) * TILE - (b.kind == 1 ? 26 : (b.kind == 2 ? 22 : 17));
             b.vx = 0; b.dir = (nBeasts % 2) ? 1 : -1;
-            b.hp = (b.kind == 1) ? 5 : ((b.kind == 2 || b.kind == 5) ? 4 : ((b.kind == 3) ? 3 : ((b.kind == 4) ? 2 : (L.fase == 1 ? 2 : 3))));
+            { int baseHp = (b.kind == 1) ? 5 : ((b.kind == 2 || b.kind == 5) ? 4 : ((b.kind == 3) ? 3 : ((b.kind == 4) ? 2 : (L.fase == 1 ? 2 : 3))));
+              b.hpMax = (int)(baseHp * difHp() + 0.5f); if (b.hpMax < 1) b.hpMax = 1; b.hp = b.hpMax; }
             b.t = rngF() * 2; b.alive = true;
           }
           // criatura aquatica deixa agua no lugar do marcador
@@ -2173,16 +2190,16 @@ static void updatePlayer(float dt, int in) {
     if (aguaEm(pcx, plY + 3)) {
       folego -= dt;
       if (folego < 4.5f) mostraPrompt(34);
-      if (folego <= 0) { danoJogadora(pcx); folego = 5.0f; }
-    } else if (folego < 12.0f) {
-      folego += 6.0f * dt; if (folego > 12.0f) folego = 12.0f;
+      if (folego <= 0) { danoJogadora(pcx); folego = folegoMax() * 0.42f; }
+    } else if (folego < folegoMax()) {
+      folego += 6.0f * dt; if (folego > folegoMax()) folego = folegoMax();
     }
     if (((int)(tempoGlobal * 14)) % 4 == 0)
       spawnParticles(pcx + rngRange(-8, 8), plY + 4, 1, rgba(200, 240, 255, 255), 2, 24, false);
     if (plChao) coyote = 0.09f;
   } else {
     correnteSubDir = 0;
-    if (folego < 12.0f) { folego += 8.0f * dt; if (folego > 12.0f) folego = 12.0f; }
+    if (folego < folegoMax()) { folego += 8.0f * dt; if (folego > folegoMax()) folego = folegoMax(); }
     // gelo escorregadio: no gelo a friccao some, Marina desliza e
     // demora para frear e para virar (o prompt avisa na primeira vez)
     noGelo = plChao && tileAt((int)(pcx / TILE), (int)((plY + PLH + 2) / TILE)) == 'i';
@@ -2385,7 +2402,7 @@ static void updatePlayer(float dt, int in) {
     if (fabsf2(bo.x - pcx) < 90 && fabsf2(bo.y - (plY + PLH / 2)) < 70) mostraPrompt(34);
     if (fabsf2(bo.x - pcx) < 24 && fabsf2(bo.y - (plY + PLH / 2)) < 28) {
       bo.ativa = false; bo.timer = 4.0f; bolhasPegadas++;
-      folego = 12.0f; pontos += 20;
+      folego = folegoMax(); pontos += 20;
       spawnParticles(bo.x, bo.y, 10, rgba(200, 240, 255, 255), 2, 70, false);
     }
   }
@@ -2585,7 +2602,7 @@ static void updateBeasts(float dt) {
       float bcx3 = b.x + bw / 2;
       float dist3 = pcx - bcx3;
       bool perto3 = fabsf2(dist3) < 175 && fabsf2(plY - b.y) < 90;
-      float spd3 = perto3 ? 108.0f : 52.0f;
+      float spd3 = (perto3 ? 108.0f : 52.0f) * difVel();
       if (perto3) b.dir = dist3 > 0 ? 1 : -1;
       b.x += b.dir * spd3 * dt;
       if (b.x < 10) { b.x = 10; b.dir = 1; }
@@ -2603,7 +2620,7 @@ static void updateBeasts(float dt) {
       float bcx4 = b.x + bw / 2, bcy4 = b.y + bh / 2;
       float dx4 = pcx - bcx4, dy4 = (plY + PLH / 2) - bcy4;
       bool perto4 = nadando && fabsf2(dx4) < 180 && fabsf2(dy4) < 110;
-      float spd4 = perto4 ? (b.kind == 5 ? 128.0f : 96.0f) : 46.0f;
+      float spd4 = (perto4 ? (b.kind == 5 ? 128.0f : 96.0f) : 46.0f) * difVel();
       if (perto4) {
         b.dir = dx4 > 0 ? 1 : -1;
         float len4 = sqrtf2(dx4 * dx4 + dy4 * dy4) + 0.01f;
@@ -2624,8 +2641,8 @@ static void updateBeasts(float dt) {
     float bcx = b.x + bw / 2;
     float dist = pcx - bcx;
     bool perto = fabsf2(dist) < 120 && fabsf2(plY - b.y) < 50;
-    float spd = b.kind == 2 ? 58 : (b.kind ? 46 : 42);
-    if (perto) { b.dir = dist > 0 ? 1 : -1; spd = b.kind == 2 ? 128 : (b.kind ? 118 : 105); }
+    float spd = (b.kind == 2 ? 58 : (b.kind ? 46 : 42)) * difVel();
+    if (perto) { b.dir = dist > 0 ? 1 : -1; spd = (b.kind == 2 ? 128 : (b.kind ? 118 : 105)) * difVel(); }
     b.vx = b.dir * spd;
     float nx = b.x + b.vx * dt;
     // nao cai em fosso nem atravessa parede: vira no limite
@@ -3534,9 +3551,9 @@ static void drawBeast(const Beast &b) {
     // garras
     line(x + bw / 2 - 4, y + bh - 2, x + bw / 2 - 6, y + bh + 3, rgba(240, 170, 60, 255));
     line(x + bw / 2 + 4, y + bh - 2, x + bw / 2 + 6, y + bh + 3, rgba(240, 170, 60, 255));
-    if (b.hp < 3) {
+    if (b.hp < b.hpMax) {
       rect(x + 2, y - 7, bw - 4, 3, rgba(40, 30, 28, 255));
-      rect(x + 2, y - 7, (bw - 4) * b.hp / 3, 3, rgba(230, 90, 70, 255));
+      rect(x + 2, y - 7, (bw - 4) * b.hp / b.hpMax, 3, rgba(230, 90, 70, 255));
     }
     return;
   }
@@ -3569,10 +3586,9 @@ static void drawBeast(const Beast &b) {
       line(hx5, hy5 + 3, hx5 + d4 * 6, hy5 + 5, rgba(230, 240, 250, 255));
       disca(hx5, hy5, 10, rgba(120, 200, 255, 255), 0.14f);
     }
-    int hpMax4 = b.kind == 5 ? 4 : 2;
-    if (b.hp < hpMax4) {
+    if (b.hp < b.hpMax) {
       rect(x + 2, y - 7, bw - 4, 3, rgba(40, 30, 28, 255));
-      rect(x + 2, y - 7, (bw - 4) * b.hp / hpMax4, 3, rgba(230, 90, 70, 255));
+      rect(x + 2, y - 7, (bw - 4) * b.hp / b.hpMax, 3, rgba(230, 90, 70, 255));
     }
     return;
   }
@@ -3612,10 +3628,9 @@ static void drawBeast(const Beast &b) {
   pxa(hx + (d > 0 ? 6 : 2), y + 5, rgba(255, 190, 60, 255), 1);
   pxa(hx + (d > 0 ? 6 : 2), y + 5, rgba(255, 190, 60, 255), 1);
   // barra de vida quando ferida
-  int hpMax = b.kind == 1 ? 5 : (b.kind == 2 ? 4 : 3);
-  if (b.hp < hpMax) {
+  if (b.hp < b.hpMax) {
     rect(x + 2, y - 7, bw - 4, 3, rgba(40, 30, 28, 255));
-    rect(x + 2, y - 7, (bw - 4) * b.hp / hpMax, 3, rgba(230, 90, 70, 255));
+    rect(x + 2, y - 7, (bw - 4) * b.hp / b.hpMax, 3, rgba(230, 90, 70, 255));
   }
 }
 
@@ -3849,6 +3864,8 @@ static void drawTitle() {
   if ((int)(tempoGlobal * 1.6f) % 2 == 0)
     drawTextC(W / 2, 224, "APERTE ENTER OU TOQUE PARA COMECAR", 1, rgba(240, 246, 255, 255));
   drawTextC(W / 2, 248, "MARINA DUARTE PROCURA AS CINCO RELIQUIAS DO VALE DE AURORIA", 1, rgba(190, 205, 220, 255));
+  drawTextC(W / 2, DIF_TITULO_Y, linhaDifTitulo(), 2, rgba(255, 220, 140, 255));
+  drawTextC(W / 2, 296, touchMode ? "TOQUE NAS METADES DA LINHA P/ TROCAR - ENTER COMECA" : "A/D TROCA A DIFICULDADE - ENTER COMECA", 1, rgba(190, 205, 220, 255));
   if (pontosRecorde > 0) {
     char buf[40]; char nb[16]; intToStr(pontosRecorde, nb);
     const char *a = "RECORDE: "; int j = 0; while (a[j]) { buf[j] = a[j]; j++; }
@@ -4044,6 +4061,7 @@ static void drawPanel(const char *l1, const char *l2, const char *l3, const char
   if (l1) drawTextCShadow(W / 2, 116, l1, 2, rgba(255, 214, 110, 255));
   if (l2) drawTextC(W / 2, 158, l2, 1, rgba(230, 238, 248, 255));
   if (l3) drawTextC(W / 2, 182, l3, 1, rgba(190, 210, 230, 255));
+  drawTextC(W / 2, 202, linhaDif(), 1, rgba(255, 220, 140, 255));
   if (l4) {
     if ((int)(tempoGlobal * 1.6f) % 2 == 0) drawTextC(W / 2, 224, l4, 1, rgba(160, 230, 255, 255));
   }
@@ -4099,6 +4117,7 @@ static void drawSagaCompleta() {
     const char *c = " - RECORDE "; k = 0; while (c[k]) l3[j++] = c[k++];
     intToStr(pontosRecorde, nb); k = 0; while (nb[k]) l3[j++] = nb[k++];
     l3[j] = 0; }
+  drawTextC(W / 2, 230, linhaDif(), 1, rgba(255, 220, 140, 255));
   drawTextC(W / 2, 248, l3, 1, rgba(220, 238, 248, 255));
   drawTextC(W / 2, 266, "OBRIGADO POR JOGAR - UM JOGO LUDURANOFICIAL", 1, rgba(160, 200, 220, 255));
   if ((int)(tempoGlobal * 1.6f) % 2 == 0)
@@ -4173,6 +4192,7 @@ void set_pointer(int down, int x, int y) {
 }
 void set_touch(int m) { touchMode = m != 0; }
 void set_auto(int on) { autoMode = on != 0; }
+void set_dif(int d) { dificuldade = d < 0 ? 0 : (d > 3 ? 3 : d); }
 void debug_goto(int nivel) {
   if (nivel < 0 || nivel > 44) return;
   pontos = 0; fragmentosTotal = 0; coracoes = 3;
@@ -4233,13 +4253,18 @@ int get_state(int i) {
     case 43: return desblCap5;
     case 44: return cap5Feito ? 1 : 0;
     case 45: return nadando ? 1 : 0;
-    case 46: return (int)(folego * 100 / 12);
+    case 46: return (int)(folego * 100 / folegoMax());
     case 47: return (int)(comportaOpen * 100);
     case 48: return camaraCheia ? 1 : 0;
     case 49: { int n = 0; for (int j = 0; j < nBeasts; j++) if (beasts[j].alive && beasts[j].kind >= 4) n++; return n; }
     case 50: return bolhasPegadas;
     case 51: return cap5Feito ? 1 : 0;
     case 52: return correnteSubDir;
+    case 90: return dificuldade;
+    case 91: return (int)(difHp() * 100 + 0.5f);
+    case 92: return (int)(difVel() * 100 + 0.5f);
+    case 93: return (int)(folegoMax() * 100 + 0.5f);
+    case 94: { int m = 0; for (int j = 0; j < nBeasts; j++) if (beasts[j].alive && beasts[j].hpMax > m) m = beasts[j].hpMax; return m; }
     default: return 0;
   }
 }
@@ -4256,9 +4281,21 @@ void game_frame(float dt, int keys) {
   acaoAntes = acao;
 
   switch (tela) {
-    case 0: // titulo
-      if (acaoEdge) tela = 1;
+    case 0: { // titulo: A/D (bits 1/2) troca a dificuldade na borda de subida;
+      // toque/clique na faixa da linha da dificuldade troca pelo lado tocado
+      static bool difAntL = false, difAntR = false;
+      bool dl = (in & 1) != 0, dr = (in & 2) != 0;
+      if (dl && !difAntL) dificuldade = dificuldade > 0 ? dificuldade - 1 : 0;
+      if (dr && !difAntR) dificuldade = dificuldade < 3 ? dificuldade + 1 : 3;
+      difAntL = dl; difAntR = dr;
+      bool cliqueDif = false;
+      if (clique && ptrY >= DIF_TITULO_Y - 4 && ptrY < DIF_TITULO_Y + 22) {
+        dificuldade = clampi(dificuldade + (ptrX < W / 2 ? -1 : 1), 0, 3);
+        cliqueDif = true;
+      }
+      if (acaoEdge && !cliqueDif) tela = 1;
       break;
+    }
     case 1: { // mapa
       static bool navAntesL = false, navAntesR = false, navAntesU = false, navAntesD = false;
       bool l = (in & 1) != 0, r = (in & 2) != 0, u = (in & 4) != 0, dn = (in & 8) != 0;
