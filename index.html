@@ -116,9 +116,12 @@ function salvarProgresso() {
 }
 
 async function iniciar() {
-  const resp = await fetch("game.wasm");
+  const resp = await fetch("game.wasm.b64");
   if (!resp.ok) throw new Error("wasm nao encontrado");
-  const bytes = await resp.arrayBuffer();
+  const txt = (await resp.text()).replace(/\s+/g, "");
+  const bin = atob(txt);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   const r = await WebAssembly.instantiate(bytes, {});
   mod = r.instance; ex = mod.exports;
   W = ex.fb_w(); H = ex.fb_h();

@@ -12,4 +12,5 @@ clang --target=wasm32 -std=c++17 -O2 -nostdlib -fno-exceptions -fno-rtti \
   -Wl,--export=get_state -Wl,--export=debug_goto \
   -Wl,--initial-memory=4194304 \
   -o game.wasm src/game.cpp
-echo "game.wasm gerado: $(stat -c%s game.wasm) bytes"
+base64 -w 120 game.wasm > game.wasm.b64
+echo "game.wasm gerado: $(stat -c%s game.wasm) bytes (e game.wasm.b64 para publicacao)"
